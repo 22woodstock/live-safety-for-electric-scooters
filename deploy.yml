@@ -1,0 +1,47 @@
+# GitHub가 자동으로 .pth → .onnx 변환 후 웹사이트(GitHub Pages)에 올려주는 설정
+name: Convert model and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PyTorch (CPU) and ONNX
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install onnx
+
+      - name: Convert sidewalk_cnn.pth to sidewalk_cnn.onnx
+        run: python export_onnx.py
+
+      - name: Collect site files
+        run: |
+          mkdir site
+          cp index.html sidewalk_cnn.onnx site/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
